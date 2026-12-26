@@ -16,6 +16,7 @@
  *   2026-12-04：Claude Code・Codex・Antigravity の返答のたびに出すスキルとして作った。
  *   2026-12-17：Claude Code 専用にした。返答の下の文は目立たず読み飛ばしてしまうので、ステータスラインに色つきで出すようにした。
  *               本文の後ろに書いた注意が幅で切れて見えなかったり、「（本番では動か…」と逆の意味に読めたりしたので、注意を別の欄にした。
+ *   2026-12-24：2 件以上のとき、外し方の行に「名前のリマインド、完了した」と文字どおり出ていたので、実際の名前を例に出すようにした。
  *
  * 使い方は `node reminder.js help`。
  * 環境変数 HOOK_REMINDER_HOME を指定すると、ホームフォルダーの代わりにそこを使う（試験用）。
@@ -260,6 +261,7 @@ function fitWidth(text, maxWidth) {
  * ステータスラインに出す行。期限の近い順に 1 件 1 行で名前・期限・（注意）・内容を出し、最後の行に外し方を出す。リマインドが無ければ空。
  * 例：🔔 単価置換の流し直し（12/18 まで あと1日）：【注意】下見は作り直さない｜本番で単価の置き換えを、同じ下見の CSV で流し直す。12…
  *     　終わったら「単価置換の流し直しのリマインド、完了した」と伝えてください
+ * 2 件以上のときの最後の行：　終わったら「単価置換の流し直しのリマインド、完了した」のように伝えてください（4 件以上なら、後ろに「ほか N 件は…」が続く）
  * 複数行が出ない版の Claude Code でも、期限のいちばん近いリマインドが 1 行目に出る
  */
 function statusLineLines(reminders, now, withColor, columns) {
@@ -284,11 +286,9 @@ function statusLineLines(reminders, now, withColor, columns) {
         const body = room >= 10 ? fitWidth(`${separator}${r.message}`, room) : '';
         return line + (body ? paint(PLAIN_YELLOW, body) : '');
     });
-    const notes = [];
+    // 外し方は、幅で切れないよう「ほか N 件」より先に出す。2 件以上のときは、期限のいちばん近いリマインドの名前を例にする
+    const notes = [`終わったら「${sorted[0].title}のリマインド、完了した」${sorted.length === 1 ? 'と' : 'のように'}伝えてください`];
     if (sorted.length > MAX_SHOWN) notes.push(`ほか ${sorted.length - MAX_SHOWN} 件は「リマインドの一覧を見せて」で見られます`);
-    notes.push(sorted.length === 1
-        ? `終わったら「${sorted[0].title}のリマインド、完了した」と伝えてください`
-        : '終わったら「名前のリマインド、完了した」と伝えてください');
     lines.push(paint(PLAIN_YELLOW, fitWidth(`　${notes.join('。')}`, maxWidth)));
     return lines;
 }
